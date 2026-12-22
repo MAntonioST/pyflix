@@ -1,0 +1,50 @@
+# Python bytecode and interpreter caches.
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Native extensions and build output.
+*.so
+build/
+dist/
+.eggs/
+*.egg-info/
+
+# Virtual environments and local environment configuration.
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.*
+!.env.example
+
+# Test, coverage, and type-checker artifacts.
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+
+# Editors, IDEs, and operating systems.
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local databases and logs.
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Packaging and dependency manager artifacts.
+.uv/
+poetry.lock
