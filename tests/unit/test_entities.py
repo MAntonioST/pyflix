@@ -1,5 +1,7 @@
 """Testes unitários das entidades e das regras de negócio centrais."""
 
+from decimal import Decimal  # Fornece nota com o tipo exato declarado pelo domínio.
+
 import pytest  # Usado para validar exceções do domínio.
 
 from pyflix.domain.entities.episodio import Episodio
@@ -29,7 +31,7 @@ def test_filme_implementa_contrato_midia_e_conserva_dados() -> None:
         titulo="  O Exemplo  ",
         duracao=Duracao(100),
         classificacao=classificacao(FaixaEtaria.DEZ),
-        avaliacao=Avaliacao(9),
+        avaliacao=Avaliacao(Decimal("9")),
     )
     # Assert: o título é normalizado e a mídia pode ser tratada via abstração.
     assert filme.titulo == "O Exemplo"
@@ -37,7 +39,7 @@ def test_filme_implementa_contrato_midia_e_conserva_dados() -> None:
     assert filme.tipo == "filme"
     assert filme.duracao.minutos == 100
     assert filme.avaliacao is not None
-    assert filme.avaliacao.valor == 9
+    assert filme.avaliacao.valor == Decimal("9")
 
 
 def test_midia_abstrata_nao_pode_ser_instanciada() -> None:

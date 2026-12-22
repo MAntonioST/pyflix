@@ -1,5 +1,7 @@
 """Série como Aggregate Root, responsável por manter a consistência dos episódios."""
 
+from uuid import UUID  # UUID permite preservar a identidade da série fora do banco.
+
 from pyflix.domain.entities.episodio import Episodio
 from pyflix.domain.entities.midia import Midia
 from pyflix.domain.exceptions import RegraDeNegocioError
@@ -9,9 +11,19 @@ from pyflix.domain.value_objects.classificacao_indicativa import ClassificacaoIn
 class Serie(Midia):  # Também respeita o contrato Midia e centraliza mudanças no agregado.
     """Raiz de agregado: alterações à coleção de episódios passam por esta entidade."""
 
-    def __init__(self, titulo: str, classificacao: ClassificacaoIndicativa) -> None:
+    def __init__(
+        self,
+        titulo: str,
+        classificacao: ClassificacaoIndicativa,
+        *,
+        identificador: UUID | None = None,
+    ) -> None:
         # A série não tem duração fixa: sua duração total depende dos episódios agregados.
-        super().__init__(titulo=titulo, classificacao=classificacao)  # Reusa invariantes comuns.
+        super().__init__(
+            titulo=titulo,
+            classificacao=classificacao,
+            identificador=identificador,
+        )  # Reusa invariantes e identidade comuns.
         self._episodios: list[Episodio] = []  # Lista interna só é modificada pelos métodos do agregado.
 
     @property  # Expõe uma visão de leitura para que chamadores não alterem a coleção diretamente.

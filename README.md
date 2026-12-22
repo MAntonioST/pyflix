@@ -1,8 +1,8 @@
 # PyFlix
 
 Plataforma de streaming simulada, desenvolvida como projeto de aprendizado em Python 3.12+.
-Nesta primeira fase, o foco é o domínio: regras de negócio puras e independentes de frameworks,
-bancos de dados ou transporte HTTP.
+A Fase 1 implementa o domínio puro; a Fase 2 adiciona casos de uso, DTOs e um adaptador de catálogo
+em memória para exercitar a aplicação sem banco de dados nem transporte HTTP.
 
 ## Arquitetura
 
@@ -19,9 +19,8 @@ infrastructure (banco/cache/adaptadores) ──> implementa ports definidos no n
 - **Infrastructure:** implementações concretas de persistência e integrações externas.
 - **Interface:** rotas, schemas, dependências de injeção e conversão de erros HTTP.
 
-A estrutura já reserva espaço para as fases seguintes; nesta fase só o domínio e os testes unitários
-são implementados. A regra de comentário linha a linha está aplicada ao código Python para apoiar o
-estudo de sintaxe, tipagem, imutabilidade e princípios de design.
+A estrutura reserva espaço para as fases seguintes. O código Python inclui comentários didáticos
+junto às declarações e operações importantes para explicar sintaxe, tipagem e princípios SOLID.
 
 ## Requisitos
 
@@ -53,8 +52,8 @@ ruff check .
 ruff format --check .
 ```
 
-A suíte exige pelo menos 90% de cobertura; o relatório atual da Fase 1 supera esse limiar.
-Executar `pytest` simples valida todos os testes sem calcular cobertura.
+A suíte exige pelo menos 90% de cobertura. Executar `pytest` simples valida os testes sem calcular
+cobertura; `mypy` aplica tipagem estrita conforme a configuração do projeto.
 
 ## Fase 1 — Domínio
 
@@ -62,3 +61,11 @@ Value objects imutáveis e autovalidados: `Email`, `Duracao`, `Avaliacao` e
 `ClassificacaoIndicativa`. Entidades: `Filme`, `Episodio`, `Serie` (raiz de agregado), `Usuario` e
 `Perfil`; `Midia` define um contrato abstrato para substituição polimórfica. O perfil infantil só
 permite conteúdo classificado como Livre ou 10 anos, e cada usuário pode manter até cinco perfis.
+
+## Fase 2 — Aplicação
+
+- `BuscarMidiaPorId` e `ListarCatalogo` dependem somente do protocolo de leitura.
+- `SalvarMidia` e `RemoverMidia` dependem somente do protocolo de escrita.
+- DTOs imutáveis formam a fronteira de saída da aplicação; o adaptador `CatalogoEmMemoria`
+  implementa os dois contratos sem introduzir dependência de banco.
+- Cada mídia recebe um UUID no domínio; esse identificador é aceito opcionalmente para reidratação.

@@ -60,7 +60,7 @@ def test_duracao_rejeita_booleano_apesar_de_bool_ser_subtipo_de_int() -> None:
     # Assert: True não pode ser interpretado silenciosamente como um minuto.
     with pytest.raises(ValorInvalidoError):
         # Act: a validação especial de bool protege a unidade do valor.
-        Duracao(True)  # type: ignore[arg-type]
+        Duracao(True)  # bool é subclasse de int, então a tipagem aceita e o domínio rejeita.
 
 
 def test_avaliacao_normaliza_para_decimal_e_converte_para_float_sob_demanda() -> None:
