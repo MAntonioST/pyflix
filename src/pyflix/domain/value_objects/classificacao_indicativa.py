@@ -3,7 +3,7 @@
 from dataclasses import dataclass  # Mantém igualdade e representação por valor.
 from enum import IntEnum  # Enumeração ordenável para comparações de faixa etária.
 
-from pyflix.domain.exceptions import ValorInvalidoError  # Erro para classificações não suportadas.
+from pyflix.domain.exceptions import DadoInvalidoError  # Erro para classificações não suportadas.
 
 
 class FaixaEtaria(IntEnum):  # IntEnum habilita comparação numérica segura entre as faixas.
@@ -26,7 +26,7 @@ class ClassificacaoIndicativa:
     def __post_init__(self) -> None:  # Valida até quando o objeto é construído diretamente.
         if not isinstance(self.idade_minima, FaixaEtaria):
             # Não aceita números arbitrários, apesar de FaixaEtaria derivar de int.
-            raise ValorInvalidoError("Use uma faixa etária válida de FaixaEtaria.")
+            raise DadoInvalidoError("Use uma faixa etária válida de FaixaEtaria.")
 
     def permite_idade_maxima(self, limite: FaixaEtaria) -> bool:
         # Regra pura: um teto de perfil admite classificações iguais ou inferiores.

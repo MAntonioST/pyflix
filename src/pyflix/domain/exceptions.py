@@ -1,13 +1,21 @@
-"""Exceções expressivas do domínio, sem acoplamento a protocolos externos."""
+"""Exceções específicas das regras e operações do domínio."""
 
 
 class ErroDeDominio(Exception):
-    """Base comum para erros esperados produzidos por regras de negócio."""
+    """Base para erros esperados produzidos pelas regras do domínio."""
 
 
-class ValorInvalidoError(ErroDeDominio, ValueError):
-    """Sinaliza que um valor fornecido não satisfaz as invariantes do domínio."""
+class DadoInvalidoError(ErroDeDominio):
+    """Indica que um dado viola uma invariante do domínio."""
 
 
 class RegraDeNegocioError(ErroDeDominio):
-    """Sinaliza uma operação válida sintaticamente, mas proibida pelo negócio."""
+    """Indica uma operação proibida por uma regra de negócio."""
+
+
+class TipoNaoSuportadoError(ErroDeDominio):
+    """Indica que não há comportamento registrado para o tipo recebido."""
+
+
+class ItemNaoEncontradoError(ErroDeDominio):
+    """Indica que o item solicitado não existe."""

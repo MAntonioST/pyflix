@@ -1,25 +1,55 @@
 """Perfil de reprodução e suas permissões de classificação indicativa."""
 
-from pyflix.domain.entities.midia import Midia
+from uuid import UUID, uuid4
+
+from pyflix.domain.entities._identity import hash_entidade, mesma_entidade
+from pyflix.domain.entities.item_catalogo import ItemCatalogo
+from pyflix.domain.exceptions import DadoInvalidoError
 from pyflix.domain.value_objects.classificacao_indicativa import FaixaEtaria
 
 
-class Perfil:  # Classe de entidade: identidade e comportamento são mais importantes que igualdade.
-    """Perfil associado a um usuário; perfil infantil tem limite etário de dez anos."""
+class Perfil:
+    """Perfil associado a um usuário, com política opcional de conteúdo infantil."""
 
-    LIMITE_INFANTIL = FaixaEtaria.DEZ  # Constante de domínio usada para autorização de conteúdo.
+    LIMITE_INFANTIL = FaixaEtaria.DEZ
 
-    def __init__(self, nome: str, infantil: bool = False) -> None:
-        # Parâmetros simples formam o estado inicial da entidade.
-        nome_normalizado = nome.strip()  # Normaliza texto sem alterar capitalização escolhida.
-        if not nome_normalizado:  # Evita perfis sem nome legível.
-            raise ValueError("O nome do perfil não pode ser vazio.")
-        self.nome = nome_normalizado  # Nome exibido na interface futura.
-        self.infantil = infantil  # Booleano define política de classificação indicativa.
+    def __init__(
+        self,
+        nome: str,
+        infantil: bool = False,
+        *,
+        identificador: UUID | None = None,
+    ) -> None:
+        nome_normalizado = nome.strip()
+        if not nome_normalizado:
+            raise DadoInvalidoError("O nome do perfil não pode ser vazio.")
+        self._nome = nome_normalizado
+        self._infantil = infantil
+        self._identificador = identificador if identificador is not None else uuid4()
 
-    def pode_assistir(self, midia: Midia) -> bool:
-        # A dependência é a abstração Midia, não Filme ou Episodio: princípio DIP/LSP.
-        if not self.infantil:  # Perfil adulto não recebe bloqueio etário nesta fase.
-            return True  # Autorização é simples e explícita.
-        return midia.classificacao.permite_idade_maxima(self.LIMITE_INFANTIL)
-        # Perfil infantil aceita apenas conteúdo Livre ou classificado para 10 anos.
+    @property
+    def identificador(self) -> UUID:
+        """Identificador estável do perfil."""
+        return self._identificador
+
+    @property
+    def nome(self) -> str:
+        """Nome normalizado do perfil."""
+        return self._nome
+
+    @property
+    def infantil(self) -> bool:
+        """Indica se o perfil aplica limite de classificação infantil."""
+        return self._infantil
+
+    def pode_assistir(self, item: ItemCatalogo) -> bool:
+        """Verifica se o perfil pode assistir ao item segundo sua classificação."""
+        if not self.infantil:
+            return True
+        return item.classificacao.permite_idade_maxima(self.LIMITE_INFANTIL)
+
+    def __eq__(self, outra: object) -> bool:
+        return mesma_entidade(self, outra)
+
+    def __hash__(self) -> int:
+        return hash_entidade(self)

@@ -1,23 +1,35 @@
-"""DTOs públicos da camada de aplicação."""
+"""DTOs e mapeadores públicos da aplicação."""
 
 from pyflix.application.dtos.catalogo import (
-    BuscarMidiaInput,
-    BuscarMidiaOutput,
+    BuscarItemCatalogoInput,
+    BuscarItemCatalogoOutput,
+    EpisodioDTO,
+    FilmeDTO,
+    FilmeDTOMapper,
+    ItemCatalogoDTO,
     ListarCatalogoOutput,
-    MidiaDTO,
-    RemoverMidiaInput,
-    RemoverMidiaOutput,
-    SalvarMidiaInput,
-    SalvarMidiaOutput,
+    RegistroDeMappers,
+    RemoverItemCatalogoInput,
+    RemoverItemCatalogoOutput,
+    SalvarItemCatalogoInput,
+    SalvarItemCatalogoOutput,
+    SerieDTO,
+    SerieDTOMapper,
 )
 
-__all__ = [  # Exportação explícita documenta a API pública deste pacote.
-    "BuscarMidiaInput",
-    "BuscarMidiaOutput",
+__all__ = [
+    "BuscarItemCatalogoInput",
+    "BuscarItemCatalogoOutput",
+    "EpisodioDTO",
+    "FilmeDTO",
+    "FilmeDTOMapper",
+    "ItemCatalogoDTO",
     "ListarCatalogoOutput",
-    "MidiaDTO",
-    "RemoverMidiaInput",
-    "RemoverMidiaOutput",
-    "SalvarMidiaInput",
-    "SalvarMidiaOutput",
+    "RegistroDeMappers",
+    "RemoverItemCatalogoInput",
+    "RemoverItemCatalogoOutput",
+    "SalvarItemCatalogoInput",
+    "SalvarItemCatalogoOutput",
+    "SerieDTO",
+    "SerieDTOMapper",
 ]
