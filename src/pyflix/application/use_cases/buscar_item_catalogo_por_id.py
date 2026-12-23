@@ -5,7 +5,7 @@ from pyflix.application.dtos.catalogo import (
     BuscarItemCatalogoOutput,
     RegistroDeMappers,
 )
-from pyflix.domain.repositories.catalogo import LeitorDeCatalogo
+from pyflix.application.ports import UnitOfWork
 
 
 class BuscarItemCatalogoPorId:
@@ -13,14 +13,16 @@ class BuscarItemCatalogoPorId:
 
     def __init__(
         self,
-        leitor: LeitorDeCatalogo,
+        uow: UnitOfWork,
         mappers: RegistroDeMappers | None = None,
     ) -> None:
-        self._leitor = leitor
+        self._uow = uow
         self._mappers = mappers if mappers is not None else RegistroDeMappers()
 
     def executar(self, entrada: BuscarItemCatalogoInput) -> BuscarItemCatalogoOutput:
         """Busca item pelo UUID e mapeia somente quando existe."""
-        item = self._leitor.buscar_por_id(entrada.identificador)
-        dto = self._mappers.mapear(item) if item is not None else None
+        with self._uow as uow:
+            item = uow.catalogo.buscar_por_id(entrada.identificador)
+            dto = self._mappers.mapear(item) if item is not None else None
+            uow.commit()
         return BuscarItemCatalogoOutput(item=dto)

@@ -14,6 +14,7 @@ from pyflix.application.dtos.catalogo import (
     SalvarItemCatalogoInput,
     SerieDTO,
 )
+from pyflix.application.ports import CatalogoRepository
 from pyflix.application.use_cases.buscar_item_catalogo_por_id import BuscarItemCatalogoPorId
 from pyflix.application.use_cases.listar_catalogo import ListarCatalogo
 from pyflix.application.use_cases.remover_item_catalogo import RemoverItemCatalogo
@@ -23,7 +24,6 @@ from pyflix.domain.entities.filme import Filme
 from pyflix.domain.entities.item_catalogo import ItemCatalogo
 from pyflix.domain.entities.serie import Serie
 from pyflix.domain.exceptions import TipoNaoSuportadoError
-from pyflix.domain.repositories.catalogo import GravadorDeCatalogo, LeitorDeCatalogo
 from pyflix.domain.value_objects.avaliacao import Avaliacao
 from pyflix.domain.value_objects.classificacao_indicativa import (
     ClassificacaoIndicativa,
@@ -31,6 +31,7 @@ from pyflix.domain.value_objects.classificacao_indicativa import (
 )
 from pyflix.domain.value_objects.duracao import Duracao
 from pyflix.infrastructure.repositories.catalogo_em_memoria import CatalogoEmMemoria
+from pyflix.infrastructure.unit_of_work import InMemoryUnitOfWork
 
 
 def classificacao(faixa: FaixaEtaria = FaixaEtaria.LIVRE) -> ClassificacaoIndicativa:
@@ -47,23 +48,38 @@ def filme(titulo: str = "Filme", identificador: UUID | None = None) -> Filme:
     )
 
 
-def test_catalogo_em_memoria_satisfaz_portas_de_leitura_e_escrita() -> None:
-    catalogo = CatalogoEmMemoria()
-    leitor: LeitorDeCatalogo = catalogo
-    gravador: GravadorDeCatalogo = catalogo
+def test_repositorio_em_memoria_satisfaz_porta_de_catalogo() -> None:
+    repositorio: CatalogoRepository = CatalogoEmMemoria()
     item = filme()
 
-    gravador.salvar(item)
+    repositorio.salvar(item)
 
-    assert leitor.buscar_por_id(item.identificador) is item
-    assert leitor.listar() == [item]
+    encontrado = repositorio.buscar_por_id(item.identificador)
+    assert encontrado == item
+    assert repositorio.listar() == [item]
+
+
+def test_repositorio_em_memoria_isola_entidades_com_copias_profundas() -> None:
+    repositorio = CatalogoEmMemoria()
+    serie = Serie("Série", classificacao(FaixaEtaria.DEZ))
+    repositorio.salvar(serie)
+    serie.adicionar_episodio(Episodio("Piloto", 1, 1, Duracao(40), classificacao()))
+
+    encontrada = repositorio.buscar_por_id(serie.identificador)
+    assert isinstance(encontrada, Serie)
+    assert encontrada.episodios == ()
+    encontrada.adicionar_episodio(Episodio("Alterado", 1, 2, Duracao(50), classificacao()))
+
+    listada = repositorio.listar()[0]
+    assert isinstance(listada, Serie)
+    assert listada.episodios == ()
 
 
 def test_caso_de_uso_salva_e_busca_filme_com_dto_especifico() -> None:
-    catalogo = CatalogoEmMemoria()
+    uow = InMemoryUnitOfWork()
     item = filme()
-    salvar = SalvarItemCatalogo(catalogo)
-    buscar = BuscarItemCatalogoPorId(catalogo)
+    salvar = SalvarItemCatalogo(uow)
+    buscar = BuscarItemCatalogoPorId(uow)
 
     saida_salvar = salvar.executar(SalvarItemCatalogoInput(item))
     saida_busca = buscar.executar(BuscarItemCatalogoInput(saida_salvar.identificador))
@@ -76,7 +92,7 @@ def test_caso_de_uso_salva_e_busca_filme_com_dto_especifico() -> None:
 
 
 def test_caso_de_uso_busca_item_ausente_com_none() -> None:
-    buscar = BuscarItemCatalogoPorId(CatalogoEmMemoria())
+    buscar = BuscarItemCatalogoPorId(InMemoryUnitOfWork())
 
     saida = buscar.executar(BuscarItemCatalogoInput(uuid4()))
 
@@ -84,15 +100,17 @@ def test_caso_de_uso_busca_item_ausente_com_none() -> None:
 
 
 def test_listagem_mapeia_raizes_e_episodios_da_serie() -> None:
-    catalogo = CatalogoEmMemoria()
+    uow = InMemoryUnitOfWork()
     filme_teste = filme()
     serie = Serie("Série", classificacao(FaixaEtaria.DEZ))
     serie.adicionar_episodio(Episodio("Segundo", 1, 2, Duracao(50), classificacao(FaixaEtaria.DEZ)))
-    serie.adicionar_episodio(Episodio("Primeiro", 1, 1, Duracao(40), classificacao(FaixaEtaria.LIVRE)))
-    catalogo.salvar(filme_teste)
-    catalogo.salvar(serie)
+    serie.adicionar_episodio(Episodio("Primeiro", 1, 1, Duracao(40), classificacao()))
+    with uow as transacao:
+        transacao.catalogo.salvar(filme_teste)
+        transacao.catalogo.salvar(serie)
+        transacao.commit()
 
-    saida = ListarCatalogo(catalogo).executar()
+    saida = ListarCatalogo(uow).executar()
 
     assert isinstance(saida.itens[0], FilmeDTO)
     assert isinstance(saida.itens[1], SerieDTO)
@@ -103,17 +121,17 @@ def test_listagem_mapeia_raizes_e_episodios_da_serie() -> None:
 
 def test_registro_lanca_erro_quando_tipo_nao_esta_registrado() -> None:
     registro = RegistroDeMappers(mappers={})
-    item = cast(ItemCatalogo, filme())
+    item = cast(ItemCatalogo, object())
 
     with pytest.raises(TipoNaoSuportadoError, match="não registrado"):
         registro.mapear(item)
 
 
 def test_caso_de_uso_remove_item_existente_e_ausente() -> None:
-    catalogo = CatalogoEmMemoria()
+    uow = InMemoryUnitOfWork()
     item = filme()
-    catalogo.salvar(item)
-    remover = RemoverItemCatalogo(catalogo)
+    SalvarItemCatalogo(uow).executar(SalvarItemCatalogoInput(item))
+    remover = RemoverItemCatalogo(uow)
 
     primeira = remover.executar(RemoverItemCatalogoInput(item.identificador))
     segunda = remover.executar(RemoverItemCatalogoInput(item.identificador))
@@ -122,14 +140,16 @@ def test_caso_de_uso_remove_item_existente_e_ausente() -> None:
     assert segunda.removido is False
 
 
-def test_catalogo_em_memoria_substitui_item_com_mesmo_uuid() -> None:
+def test_catalogo_em_memoria_atualiza_item_com_mesmo_uuid() -> None:
     identificador = uuid4()
-    catalogo = CatalogoEmMemoria()
+    uow = InMemoryUnitOfWork()
     antigo = filme("Antigo", identificador)
     novo = filme("Novo", identificador)
+    salvar = SalvarItemCatalogo(uow)
 
-    catalogo.salvar(antigo)
-    catalogo.salvar(novo)
+    salvar.executar(SalvarItemCatalogoInput(antigo))
+    salvar.executar(SalvarItemCatalogoInput(novo))
 
-    assert catalogo.listar() == [novo]
-    assert catalogo.buscar_por_id(identificador) is novo
+    encontrado = BuscarItemCatalogoPorId(uow).executar(BuscarItemCatalogoInput(identificador))
+    assert isinstance(encontrado.item, FilmeDTO)
+    assert encontrado.item.titulo == "Novo"

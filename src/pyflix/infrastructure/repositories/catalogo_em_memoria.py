@@ -1,27 +1,29 @@
-"""Adaptador de catálogo em memória."""
+"""Adaptador de catálogo em memória com isolamento por cópia profunda."""
 
+from copy import deepcopy
 from uuid import UUID
 
 from pyflix.domain.entities.item_catalogo import ItemCatalogo
 
 
 class CatalogoEmMemoria:
-    """Armazena raízes de catálogo em um dicionário local."""
+    """Armazena cópias das raízes para isolar o estado persistido."""
 
-    def __init__(self) -> None:
-        self._itens: dict[UUID, ItemCatalogo] = {}
+    def __init__(self, itens: dict[UUID, ItemCatalogo] | None = None) -> None:
+        self._itens = itens if itens is not None else {}
 
     def buscar_por_id(self, identificador: UUID) -> ItemCatalogo | None:
-        """Retorna o item encontrado ou None."""
-        return self._itens.get(identificador)
+        """Retorna uma cópia do item encontrado ou None."""
+        item = self._itens.get(identificador)
+        return deepcopy(item) if item is not None else None
 
     def listar(self) -> list[ItemCatalogo]:
-        """Retorna uma lista nova com a ordem de inserção preservada."""
-        return list(self._itens.values())
+        """Retorna cópias das raízes na ordem de inserção."""
+        return deepcopy(list(self._itens.values()))
 
     def salvar(self, item: ItemCatalogo) -> None:
-        """Insere ou substitui item com a mesma identidade."""
-        self._itens[item.identificador] = item
+        """Armazena uma cópia do item pela sua identidade."""
+        self._itens[item.identificador] = deepcopy(item)
 
     def remover(self, identificador: UUID) -> bool:
         """Remove item e retorna se havia registro com a identidade informada."""

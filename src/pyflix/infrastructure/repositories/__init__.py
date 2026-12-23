@@ -1,5 +1,5 @@
-"""Adaptadores concretos que implementam os ports do domínio."""
+"""Repositórios concretos para os adaptadores do PyFlix."""
 
 from pyflix.infrastructure.repositories.catalogo_em_memoria import CatalogoEmMemoria
 
-__all__ = ["CatalogoEmMemoria"]  # Exporta o adaptador de demonstração da Fase 2.
+__all__ = ["CatalogoEmMemoria"]

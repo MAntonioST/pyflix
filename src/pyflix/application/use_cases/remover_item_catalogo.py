@@ -1,16 +1,18 @@
 """Caso de uso para remover item de catálogo."""
 
 from pyflix.application.dtos.catalogo import RemoverItemCatalogoInput, RemoverItemCatalogoOutput
-from pyflix.domain.repositories.catalogo import GravadorDeCatalogo
+from pyflix.application.ports import UnitOfWork
 
 
 class RemoverItemCatalogo:
-    """Solicita remoção e traduz o resultado para a saída da aplicação."""
+    """Remove item e confirma a operação dentro de uma unidade de trabalho."""
 
-    def __init__(self, gravador: GravadorDeCatalogo) -> None:
-        self._gravador = gravador
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
 
     def executar(self, entrada: RemoverItemCatalogoInput) -> RemoverItemCatalogoOutput:
         """Remove pelo UUID e informa se o item existia."""
-        removido = self._gravador.remover(entrada.identificador)
+        with self._uow as uow:
+            removido = uow.catalogo.remover(entrada.identificador)
+            uow.commit()
         return RemoverItemCatalogoOutput(removido=removido)
