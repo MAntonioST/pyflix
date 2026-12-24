@@ -1,18 +1,22 @@
-"""DTOs e mapeadores públicos da aplicação."""
+"""DTOs e estratégias de mapeamento da aplicação."""
 
 from pyflix.application.dtos.catalogo import (
     BuscarItemCatalogoInput,
     BuscarItemCatalogoOutput,
     EpisodioDTO,
+    EpisodioInput,
     FilmeDTO,
     FilmeDTOMapper,
     ItemCatalogoDTO,
     ListarCatalogoOutput,
+    MapperDeItemCatalogo,
     RegistroDeMappers,
     RemoverItemCatalogoInput,
     RemoverItemCatalogoOutput,
+    SalvarFilmeInput,
     SalvarItemCatalogoInput,
     SalvarItemCatalogoOutput,
+    SalvarSerieInput,
     SerieDTO,
     SerieDTOMapper,
 )
@@ -21,15 +25,19 @@ __all__ = [
     "BuscarItemCatalogoInput",
     "BuscarItemCatalogoOutput",
     "EpisodioDTO",
+    "EpisodioInput",
     "FilmeDTO",
     "FilmeDTOMapper",
     "ItemCatalogoDTO",
     "ListarCatalogoOutput",
+    "MapperDeItemCatalogo",
     "RegistroDeMappers",
     "RemoverItemCatalogoInput",
     "RemoverItemCatalogoOutput",
+    "SalvarFilmeInput",
     "SalvarItemCatalogoInput",
     "SalvarItemCatalogoOutput",
+    "SalvarSerieInput",
     "SerieDTO",
     "SerieDTOMapper",
 ]
