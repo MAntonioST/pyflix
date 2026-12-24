@@ -1,43 +1,66 @@
-"""Entidade de usuário, responsável por administrar seus perfis."""
+"""Entidade de usuário que administra os próprios perfis."""
 
+from uuid import UUID, uuid4
+
+from pyflix.domain.entities._identity import hash_entidade, mesma_entidade
 from pyflix.domain.entities.perfil import Perfil
-from pyflix.domain.exceptions import RegraDeNegocioError
+from pyflix.domain.exceptions import DadoInvalidoError, RegraDeNegocioError
 from pyflix.domain.value_objects.email import Email
 
 
-class Usuario:  # Entidade tem identidade própria e controla coleção mutável de perfis.
-    """Usuário com e-mail validado e até cinco perfis associados."""
+class Usuario:
+    """Usuário com e-mail validado e até cinco perfis."""
 
-    LIMITE_PERFIS = 5  # Regra de negócio centralizada para facilitar mudança futura.
+    LIMITE_PERFIS = 5
 
-    def __init__(self, nome: str, email: Email) -> None:
-        # A entidade recebe Email validado, sem repetir regra de formato no construtor.
-        nome_normalizado = nome.strip()  # Remove espaços acidentais, mantendo o nome original.
-        if not nome_normalizado:  # Usuário precisa de um nome não vazio para identificação.
-            raise ValueError("O nome do usuário não pode ser vazio.")
-        self.nome = nome_normalizado  # Estado público simples; a API não faz parte do domínio.
-        self.email = email  # O objeto imutável garante que o e-mail continue válido.
-        self._perfis: list[Perfil] = []  # Coleção privada, gerida pelos métodos da entidade.
+    def __init__(self, nome: str, email: Email, *, identificador: UUID | None = None) -> None:
+        nome_normalizado = nome.strip()
+        if not nome_normalizado:
+            raise DadoInvalidoError("O nome do usuário não pode ser vazio.")
+        self._nome = nome_normalizado
+        self._email = email
+        self._identificador = identificador if identificador is not None else uuid4()
+        self._perfis: list[Perfil] = []
 
-    @property  # Fornece leitura sem expor operação de escrita na lista original.
-    def perfis(self) -> tuple[Perfil, ...]:  # Tupla torna explícita a intenção de leitura.
-        """Perfis associados ao usuário em uma visão imutável da coleção."""
-        return tuple(self._perfis)  # Cópia evita alterações laterais por quem consome a entidade.
+    @property
+    def identificador(self) -> UUID:
+        """Identificador estável do usuário."""
+        return self._identificador
+
+    @property
+    def nome(self) -> str:
+        """Nome normalizado do usuário."""
+        return self._nome
+
+    @property
+    def email(self) -> Email:
+        """Endereço de e-mail validado do usuário."""
+        return self._email
+
+    @property
+    def perfis(self) -> tuple[Perfil, ...]:
+        """Perfis associados ao usuário em uma tupla imutável."""
+        return tuple(self._perfis)
 
     def adicionar_perfil(self, perfil: Perfil) -> None:
-        # Método de domínio faz cumprir limite e unicidade antes de mudar o estado.
-        if len(self._perfis) >= self.LIMITE_PERFIS:  # Valida o limite máximo solicitado.
-            raise RegraDeNegocioError("Um usuário não pode ter mais de cinco perfis.")
+        """Adiciona perfil se o limite e a unicidade de nome forem respeitados."""
+        if len(self._perfis) >= self.LIMITE_PERFIS:
+            raise RegraDeNegocioError(f"Um usuário não pode ter mais de {self.LIMITE_PERFIS} perfis.")
         if any(item.nome.casefold() == perfil.nome.casefold() for item in self._perfis):
-            # casefold compara nomes sem distinção de maiúsculas, inclusive casos Unicode.
             raise RegraDeNegocioError("Já existe um perfil com esse nome para o usuário.")
-        self._perfis.append(perfil)  # Estado é atualizado somente quando todas as regras passam.
+        self._perfis.append(perfil)
 
     def remover_perfil(self, nome: str) -> None:
-        # Remoção por nome oferece uma operação de negócio, não acesso direto à lista.
-        nome_busca = nome.strip().casefold()  # Normaliza a busca para comparação consistente.
-        for indice, perfil in enumerate(self._perfis):  # enumerate fornece índice e entidade.
-            if perfil.nome.casefold() == nome_busca:  # Compara ignorando diferenças de caixa.
-                del self._perfis[indice]  # Remove somente o perfil encontrado.
-                return  # Encerra após sucesso, preservando a regra de um único resultado.
+        """Remove perfil pelo nome normalizado ou lança erro de regra de negócio."""
+        nome_busca = nome.strip().casefold()
+        for indice, perfil in enumerate(self._perfis):
+            if perfil.nome.casefold() == nome_busca:
+                del self._perfis[indice]
+                return
         raise RegraDeNegocioError("Não existe perfil com esse nome para o usuário.")
+
+    def __eq__(self, outra: object) -> bool:
+        return mesma_entidade(self, outra)
+
+    def __hash__(self) -> int:
+        return hash_entidade(self)

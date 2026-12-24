@@ -1,30 +1,31 @@
-"""Adaptador de catálogo em memória que implementa os ports do domínio."""
+"""Adaptador de catálogo em memória com isolamento por cópia profunda."""
 
-from uuid import UUID  # Tipagem uniforme com a identidade definida na entidade Midia.
+from copy import deepcopy
+from uuid import UUID
 
-from pyflix.domain.entities.midia import Midia  # O catálogo armazena qualquer subtipo válido.
+from pyflix.domain.entities.item_catalogo import ItemCatalogo
 
 
-class CatalogoEmMemoria:  # Duck typing satisfaz Protocols sem herança ou acoplamento nominal.
-    """Implementação simples para testes e execução local, sem dependências externas."""
+class CatalogoEmMemoria:
+    """Armazena cópias das raízes para isolar o estado persistido."""
 
-    def __init__(self) -> None:
-        # Dicionário oferece busca média O(1) e mantém ordem de inserção no Python moderno.
-        self._itens: dict[UUID, Midia] = {}  # UUID é a chave e Midia é o valor polimórfico.
+    def __init__(self, itens: dict[UUID, ItemCatalogo] | None = None) -> None:
+        self._itens = itens if itens is not None else {}
 
-    def buscar_por_id(self, identificador: UUID) -> Midia | None:
-        """Retorna a mídia encontrada ou None, conforme o contrato de leitura."""
-        return self._itens.get(identificador)  # dict.get evita KeyError para ausência esperada.
+    def buscar_por_id(self, identificador: UUID) -> ItemCatalogo | None:
+        """Retorna uma cópia do item encontrado ou None."""
+        item = self._itens.get(identificador)
+        return deepcopy(item) if item is not None else None
 
-    def listar(self) -> list[Midia]:
-        """Devolve uma nova lista para que chamadores não alterem o dicionário interno."""
-        return list(self._itens.values())  # Cópia rasa protege a coleção sem duplicar entidades.
+    def listar(self) -> list[ItemCatalogo]:
+        """Retorna cópias das raízes na ordem de inserção."""
+        return deepcopy(list(self._itens.values()))
 
-    def salvar(self, midia: Midia) -> None:
-        """Insere ou substitui mídia pelo UUID, comportamento de upsert em memória."""
-        self._itens[midia.identificador] = midia  # A mesma identidade atualiza o mesmo registro.
+    def salvar(self, item: ItemCatalogo) -> None:
+        """Armazena uma cópia do item pela sua identidade."""
+        self._itens[item.identificador] = deepcopy(item)
 
     def remover(self, identificador: UUID) -> bool:
-        """Remove e informa se havia registro para o UUID solicitado."""
-        removida = self._itens.pop(identificador, None)  # default None transforma ausência em resultado.
-        return removida is not None  # Booleano expõe resultado sem lançar erro de armazenamento.
+        """Remove item e retorna se havia registro com a identidade informada."""
+        removido = self._itens.pop(identificador, None)
+        return removido is not None

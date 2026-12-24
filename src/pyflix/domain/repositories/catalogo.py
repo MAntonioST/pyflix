@@ -1,30 +1,30 @@
-"""Interfaces segregadas para operações de leitura e escrita do catálogo."""
+"""Portas de leitura e escrita para as raízes do catálogo."""
 
-from typing import Protocol  # Protocol permite duck typing estrutural sem herança obrigatória.
-from uuid import UUID  # Identificadores não dependem de uma estratégia concreta de banco.
+from typing import Protocol
+from uuid import UUID
 
-from pyflix.domain.entities.midia import Midia
-
-
-class LeitorDeCatalogo(Protocol):  # Interface estreita segue Interface Segregation Principle.
-    """Contrato somente de leitura para casos de uso que consultam o catálogo."""
-
-    def buscar_por_id(self, identificador: UUID) -> Midia | None:
-        # None representa ausência sem acoplar o contrato a exceções do banco.
-        ...  # Ellipsis marca método abstrato estrutural sem implementação concreta.
-
-    def listar(self) -> list[Midia]:
-        # Um consumidor que só lista não precisa conhecer métodos de escrita.
-        ...  # Implementação será fornecida por um adaptador de infraestrutura.
+from pyflix.domain.entities.item_catalogo import ItemCatalogo
 
 
-class GravadorDeCatalogo(Protocol):  # Outro contrato pequeno evita um repositório monolítico.
-    """Contrato somente de escrita para casos de uso que alteram o catálogo."""
+class LeitorDeCatalogo(Protocol):
+    """Contrato de leitura do catálogo."""
 
-    def salvar(self, midia: Midia) -> None:
-        # Recebe abstração Midia para manter substituibilidade entre tipos concretos.
-        ...  # O adaptador define persistência sem contaminar o domínio.
+    def buscar_por_id(self, identificador: UUID) -> ItemCatalogo | None:
+        """Busca item pela identidade ou retorna None."""
+        ...
+
+    def listar(self) -> list[ItemCatalogo]:
+        """Lista as raízes presentes no catálogo."""
+        ...
+
+
+class GravadorDeCatalogo(Protocol):
+    """Contrato de escrita do catálogo."""
+
+    def salvar(self, item: ItemCatalogo) -> None:
+        """Insere ou atualiza uma raiz do catálogo."""
+        ...
 
     def remover(self, identificador: UUID) -> bool:
-        # Retorna sucesso/ausência sem revelar detalhes de implementação persistente.
-        ...  # O chamador depende do contrato, não de SQLAlchemy ou SQLite.
+        """Remove item pela identidade e informa se ele existia."""
+        ...

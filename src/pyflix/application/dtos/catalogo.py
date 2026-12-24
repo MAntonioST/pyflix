@@ -1,108 +1,269 @@
-"""DTOs da aplicação para entrada e saída dos casos de uso do catálogo."""
+"""DTOs e estratégias de conversão do catálogo."""
 
-from dataclasses import dataclass  # Gera init/eq; frozen impede alterações após a validação.
-from decimal import Decimal  # Preserva notas decimais sem conversões imprecisas para float.
-from uuid import UUID  # Identificadores são portáveis entre adaptadores de persistência.
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Protocol
+from uuid import UUID
 
-from pyflix.domain.entities.episodio import Episodio  # Usado para mapear dados específicos do episódio.
-from pyflix.domain.entities.filme import Filme  # Usado para mapear duração e nota de um filme.
-from pyflix.domain.entities.midia import Midia  # Contrato base mantém o mapeamento polimórfico.
-from pyflix.domain.entities.serie import Serie  # Usado para mapear os dados agregados da série.
-
-
-@dataclass(frozen=True, slots=True)  # Imutabilidade evita que uma resposta mude depois de criada.
-class BuscarMidiaInput:
-    """Entrada tipada para buscar uma mídia pelo identificador único."""
-
-    identificador: UUID  # UUID impede que o caso de uso dependa de IDs específicos de banco.
-
-
-@dataclass(frozen=True, slots=True)  # DTOs congelados funcionam como mensagens de dados estáveis.
-class SalvarMidiaInput:
-    """Entrada de escrita que carrega uma entidade de domínio já validada."""
-
-    midia: Midia  # A aplicação recebe a abstração, não um subtipo ou objeto de ORM.
+from pyflix.domain.entities.episodio import Episodio
+from pyflix.domain.entities.filme import Filme
+from pyflix.domain.entities.item_catalogo import ItemCatalogo
+from pyflix.domain.entities.serie import Serie
+from pyflix.domain.entities.tipo_midia import TipoMidia
+from pyflix.domain.exceptions import DadoInvalidoError, TipoNaoSuportadoError
+from pyflix.domain.value_objects.avaliacao import Avaliacao
+from pyflix.domain.value_objects.classificacao_indicativa import ClassificacaoIndicativa, FaixaEtaria
+from pyflix.domain.value_objects.duracao import Duracao
 
 
-@dataclass(frozen=True, slots=True)  # A entrada é uma mensagem imutável para o caso de uso.
-class RemoverMidiaInput:
-    """Entrada para solicitar a remoção de uma mídia pelo identificador."""
+@dataclass(frozen=True, slots=True)
+class BuscarItemCatalogoInput:
+    """Entrada primitiva para buscar uma raiz do catálogo pela identidade."""
 
-    identificador: UUID  # O identificador não revela detalhes de armazenamento.
+    identificador: UUID
 
 
-@dataclass(frozen=True, slots=True)  # Resposta independente de HTTP, JSON ou SQLAlchemy.
-class MidiaDTO:
-    """Representação imutável e independente de framework para exibir uma mídia."""
+@dataclass(frozen=True, slots=True)
+class RemoverItemCatalogoInput:
+    """Entrada primitiva para remover uma raiz do catálogo pela identidade."""
 
-    identificador: UUID  # Identidade da entidade usada em futuras chamadas de aplicação.
-    titulo: str  # Texto já normalizado pela entidade do domínio.
-    tipo: str  # Tipo polimórfico definido pelo contrato Midia.
-    classificacao_idade_minima: int  # Primitivo facilita serialização pela camada de interface.
-    duracao_minutos: int | None = None  # None representa mídia sem duração única, como série.
-    avaliacao: Decimal | None = None  # Decimal preserva a precisão original quando disponível.
-    temporada: int | None = None  # Preenchido somente para um episódio.
-    numero_episodio: int | None = None  # Preenchido somente para um episódio.
-    quantidade_episodios: int | None = None  # Preenchido somente para uma série.
+    identificador: UUID
 
-    @classmethod  # Decorator cria um construtor alternativo sem exigir uma instância prévia.
-    def de_midia(cls, midia: Midia) -> "MidiaDTO":
-        """Converte entidade de domínio em DTO sem importar detalhes de apresentação."""
-        duracao_minutos: int | None = None  # Valor padrão para tipos sem duração própria.
-        avaliacao: Decimal | None = None  # Valor padrão para tipos sem avaliação disponível.
-        temporada: int | None = None  # Valor padrão para itens que não são episódios.
-        numero_episodio: int | None = None  # Valor padrão para itens que não são episódios.
-        quantidade_episodios: int | None = None  # Valor padrão para itens que não são séries.
 
-        if isinstance(midia, Filme):  # isinstance seleciona campos sem quebrar o polimorfismo.
-            duracao_minutos = midia.duracao.minutos  # Expõe somente o valor primitivo ao consumidor.
-            avaliacao = midia.avaliacao.valor if midia.avaliacao is not None else None
-            # A expressão condicional evita acessar valor quando a avaliação ainda não existe.
-        elif isinstance(midia, Episodio):  # O segundo ramo trata a variação própria do episódio.
-            duracao_minutos = midia.duracao.minutos  # Episódios têm duração individual.
-            temporada = midia.temporada  # Números simples são mais fáceis de transportar.
-            numero_episodio = midia.numero  # O DTO não expõe a entidade inteira do domínio.
-        elif isinstance(midia, Serie):  # Série é raiz de agregado com coleção de episódios.
-            duracao_minutos = midia.duracao_total_minutos  # Usa valor calculado pelo agregado.
-            quantidade_episodios = len(midia.episodios)  # Expõe uma contagem, não a lista mutável.
-        # Outros subtipos futuros ainda retornam os campos comuns por serem Midia (LSP).
+@dataclass(frozen=True, slots=True)
+class EpisodioInput:
+    """Dados primitivos de um episódio recebido junto com a série."""
 
-        return cls(  # A fábrica mantém a conversão consistente em todos os casos de uso.
-            identificador=midia.identificador,  # A entidade é dona de sua identidade estável.
-            titulo=midia.titulo,  # Propriedade normalizada e somente de leitura.
-            tipo=midia.tipo,  # Chamada polimórfica respeita o contrato abstrato.
-            classificacao_idade_minima=midia.classificacao.idade_minima.value,
-            duracao_minutos=duracao_minutos,  # Campo opcional documenta a ausência de duração.
-            avaliacao=avaliacao,  # Mantém Decimal sem conversão para ponto flutuante binário.
-            temporada=temporada,  # Campo opcional para episódios.
-            numero_episodio=numero_episodio,  # Campo opcional para episódios.
-            quantidade_episodios=quantidade_episodios,  # Campo opcional para séries.
+    titulo: str
+    temporada: int
+    numero: int
+    duracao_minutos: int
+    classificacao_idade_minima: int
+    identificador: UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SalvarFilmeInput:
+    """Dados primitivos necessários para criar ou atualizar um filme."""
+
+    titulo: str
+    duracao_minutos: int
+    classificacao_idade_minima: int
+    avaliacao: Decimal | None = None
+    identificador: UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SalvarSerieInput:
+    """Dados primitivos de uma série e dos episódios do seu agregado."""
+
+    titulo: str
+    classificacao_idade_minima: int
+    episodios: tuple[EpisodioInput, ...] = ()
+    identificador: UUID | None = None
+
+
+type SalvarItemCatalogoInput = SalvarFilmeInput | SalvarSerieInput
+
+
+@dataclass(frozen=True, slots=True)
+class EpisodioDTO:
+    """Representação imutável de um episódio da série."""
+
+    identificador: UUID
+    titulo: str
+    temporada: int
+    numero: int
+    duracao_minutos: int
+    classificacao_idade_minima: int
+
+
+@dataclass(frozen=True, slots=True)
+class FilmeDTO:
+    """Representação imutável de um filme."""
+
+    identificador: UUID
+    titulo: str
+    tipo: TipoMidia
+    classificacao_idade_minima: int
+    duracao_minutos: int
+    avaliacao: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class SerieDTO:
+    """Representação imutável de uma série e seus episódios."""
+
+    identificador: UUID
+    titulo: str
+    tipo: TipoMidia
+    classificacao_idade_minima: int
+    episodios: tuple[EpisodioDTO, ...]
+    duracao_total_minutos: int
+
+
+type ItemCatalogoDTO = FilmeDTO | SerieDTO
+
+
+class MapperDeItemCatalogo(Protocol):
+    """Contrato comum às estratégias de conversão das raízes do catálogo."""
+
+    def criar_entidade(self, entrada: SalvarItemCatalogoInput) -> ItemCatalogo:
+        """Cria uma entidade validada a partir de uma entrada primitiva."""
+        ...
+
+    def mapear(self, item: ItemCatalogo) -> ItemCatalogoDTO:
+        """Converte uma entidade para seu DTO específico."""
+        ...
+
+
+def _criar_classificacao(idade_minima: int) -> ClassificacaoIndicativa:
+    """Converte a idade primitiva em um objeto de valor válido."""
+    try:
+        faixa_etaria = FaixaEtaria(idade_minima)
+    except ValueError as erro:
+        raise DadoInvalidoError("Use uma faixa etária válida de FaixaEtaria.") from erro
+    return ClassificacaoIndicativa(faixa_etaria)
+
+
+class FilmeDTOMapper:
+    """Strategy que converte dados de entrada e saída de filmes."""
+
+    def criar_entidade(self, entrada: SalvarItemCatalogoInput) -> Filme:
+        """Cria Filme com objetos de valor a partir dos dados primitivos."""
+        if type(entrada) is not SalvarFilmeInput:
+            raise TipoNaoSuportadoError(f"FilmeDTOMapper não aceita {type(entrada).__name__}.")
+        avaliacao = Avaliacao(entrada.avaliacao) if entrada.avaliacao is not None else None
+        return Filme(
+            titulo=entrada.titulo,
+            duracao=Duracao(entrada.duracao_minutos),
+            classificacao=_criar_classificacao(entrada.classificacao_idade_minima),
+            avaliacao=avaliacao,
+            identificador=entrada.identificador,
+        )
+
+    def mapear(self, item: ItemCatalogo) -> FilmeDTO:
+        """Converte os atributos de domínio do filme para tipos de transporte."""
+        if type(item) is not Filme:
+            raise TipoNaoSuportadoError(f"FilmeDTOMapper não aceita {type(item).__name__}.")
+        return FilmeDTO(
+            identificador=item.identificador,
+            titulo=item.titulo,
+            tipo=item.tipo,
+            classificacao_idade_minima=item.classificacao.idade_minima.value,
+            duracao_minutos=item.duracao.minutos,
+            avaliacao=item.avaliacao.valor if item.avaliacao is not None else None,
         )
 
 
-@dataclass(frozen=True, slots=True)  # A lista é congelada como tupla para impedir mutação externa.
-class BuscarMidiaOutput:
-    """Resposta de busca; mídia None significa que o catálogo não encontrou o identificador."""
+class SerieDTOMapper:
+    """Strategy que converte dados de entrada e saída de séries."""
 
-    midia: MidiaDTO | None  # Optional é representado com a união moderna de tipos do Python.
+    def criar_entidade(self, entrada: SalvarItemCatalogoInput) -> Serie:
+        """Cria Série e adiciona cada episódio por meio da raiz do agregado."""
+        if type(entrada) is not SalvarSerieInput:
+            raise TipoNaoSuportadoError(f"SerieDTOMapper não aceita {type(entrada).__name__}.")
+        serie = Serie(
+            titulo=entrada.titulo,
+            classificacao=_criar_classificacao(entrada.classificacao_idade_minima),
+            identificador=entrada.identificador,
+        )
+        for episodio_input in entrada.episodios:
+            episodio = Episodio(
+                titulo=episodio_input.titulo,
+                temporada=episodio_input.temporada,
+                numero=episodio_input.numero,
+                duracao=Duracao(episodio_input.duracao_minutos),
+                classificacao=_criar_classificacao(episodio_input.classificacao_idade_minima),
+                identificador=episodio_input.identificador,
+            )
+            serie.adicionar_episodio(episodio)
+        return serie
+
+    def mapear(self, item: ItemCatalogo) -> SerieDTO:
+        """Converte a série e seus episódios ordenados para DTOs imutáveis."""
+        if type(item) is not Serie:
+            raise TipoNaoSuportadoError(f"SerieDTOMapper não aceita {type(item).__name__}.")
+        episodios = tuple(
+            EpisodioDTO(
+                identificador=episodio.identificador,
+                titulo=episodio.titulo,
+                temporada=episodio.temporada,
+                numero=episodio.numero,
+                duracao_minutos=episodio.duracao.minutos,
+                classificacao_idade_minima=episodio.classificacao.idade_minima.value,
+            )
+            for episodio in item.episodios
+        )
+        return SerieDTO(
+            identificador=item.identificador,
+            titulo=item.titulo,
+            tipo=item.tipo,
+            classificacao_idade_minima=item.classificacao.idade_minima.value,
+            episodios=episodios,
+            duracao_total_minutos=item.duracao_total_minutos,
+        )
 
 
-@dataclass(frozen=True, slots=True)  # A saída comunica um valor sem acoplar a camada a um banco.
-class SalvarMidiaOutput:
-    """Resposta da gravação com o UUID definitivo da entidade salva."""
+class RegistroDeMappers:
+    """Registro explícito de estratégias de conversão por tipo concreto."""
 
-    identificador: UUID  # Pode ser usado imediatamente para buscar a mídia salva.
+    def __init__(
+        self,
+        mappers: dict[type[object], MapperDeItemCatalogo] | None = None,
+    ) -> None:
+        self._mappers: dict[type[object], MapperDeItemCatalogo] = (
+            {
+                Filme: FilmeDTOMapper(),
+                Serie: SerieDTOMapper(),
+            }
+            if mappers is None
+            else dict(mappers)
+        )
+        self._tipos_de_entrada: dict[type[object], type[object]] = {
+            SalvarFilmeInput: Filme,
+            SalvarSerieInput: Serie,
+        }
+
+    def mapear(self, item: ItemCatalogo) -> ItemCatalogoDTO:
+        """Seleciona uma estratégia pela classe concreta da entidade."""
+        mapper = self._mappers.get(type(item))
+        if mapper is None:
+            raise TipoNaoSuportadoError(f"Tipo de catálogo não registrado: {type(item).__name__}.")
+        return mapper.mapear(item)
+
+    def criar_entidade(self, entrada: SalvarItemCatalogoInput) -> ItemCatalogo:
+        """Seleciona uma estratégia pelo tipo de entrada e cria a entidade."""
+        tipo_entidade = self._tipos_de_entrada.get(type(entrada))
+        mapper = self._mappers.get(tipo_entidade) if tipo_entidade is not None else None
+        if mapper is None:
+            raise TipoNaoSuportadoError(f"Tipo de entrada não registrado: {type(entrada).__name__}.")
+        return mapper.criar_entidade(entrada)
 
 
-@dataclass(frozen=True, slots=True)  # Um booleano tipado descreve o resultado da remoção.
-class RemoverMidiaOutput:
-    """Resposta da remoção, distinguindo registro encontrado de identificador ausente."""
+@dataclass(frozen=True, slots=True)
+class BuscarItemCatalogoOutput:
+    """Saída de busca, com ausência representada por None."""
 
-    removida: bool  # True indica remoção; False indica que não existia registro com esse UUID.
+    item: ItemCatalogoDTO | None
 
 
-@dataclass(frozen=True, slots=True)  # Tupla torna a coleção retornada explicitamente somente leitura.
+@dataclass(frozen=True, slots=True)
+class SalvarItemCatalogoOutput:
+    """Saída de gravação com a identidade do item salvo."""
+
+    identificador: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class RemoverItemCatalogoOutput:
+    """Saída da remoção, distinguindo item existente de ausente."""
+
+    removido: bool
+
+
+@dataclass(frozen=True, slots=True)
 class ListarCatalogoOutput:
-    """Resposta de listagem do catálogo em uma coleção imutável de DTOs."""
+    """Saída de listagem em tupla imutável de DTOs."""
 
-    itens: tuple[MidiaDTO, ...]  # A camada de interface poderá escolher como serializar os itens.
+    itens: tuple[ItemCatalogoDTO, ...]

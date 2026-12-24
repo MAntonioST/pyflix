@@ -1,19 +1,19 @@
-"""Caso de uso que apresenta todas as mídias disponíveis no catálogo."""
+"""Caso de uso para listar as raízes do catálogo."""
 
-from pyflix.application.dtos.catalogo import ListarCatalogoOutput, MidiaDTO
-from pyflix.domain.repositories.catalogo import LeitorDeCatalogo  # Porta estreita de consulta.
+from pyflix.application.dtos.catalogo import ListarCatalogoOutput, RegistroDeMappers
+from pyflix.application.ports import UnitOfWork
 
 
-class ListarCatalogo:  # Classe separada torna a operação fácil de testar isoladamente.
-    """Lê o catálogo e converte cada entidade para um DTO independente de framework."""
+class ListarCatalogo:
+    """Lista entidades e converte cada uma usando o mapper registrado por tipo."""
 
-    def __init__(self, leitor: LeitorDeCatalogo) -> None:
-        # Injeção por construtor facilita trocar o adaptador por banco, cache ou fake (DIP).
-        self._leitor = leitor  # O caso de uso não instancia infraestrutura.
+    def __init__(self, uow: UnitOfWork, mappers: RegistroDeMappers | None = None) -> None:
+        self._uow = uow
+        self._mappers = mappers if mappers is not None else RegistroDeMappers()
 
     def executar(self) -> ListarCatalogoOutput:
-        """Lista conteúdo em ordem do repositório e retorna uma tupla imutável."""
-        entidades = self._leitor.listar()  # A chamada usa somente o protocolo de leitura.
-        itens = tuple(MidiaDTO.de_midia(midia) for midia in entidades)
-        # A compreensão converte cada entidade e tuple impede alteração da coleção retornada.
-        return ListarCatalogoOutput(itens=itens)  # A saída não revela a implementação de armazenamento.
+        """Retorna DTOs em ordem de listagem do repositório."""
+        with self._uow as uow:
+            itens = tuple(self._mappers.mapear(item) for item in uow.catalogo.listar())
+            uow.commit()
+        return ListarCatalogoOutput(itens=itens)

@@ -3,7 +3,7 @@
 import re  # Valida o formato básico sem depender de bibliotecas externas.
 from dataclasses import dataclass  # Fornece a implementação padrão de igualdade.
 
-from pyflix.domain.exceptions import ValorInvalidoError  # Erro claro para entrada inválida.
+from pyflix.domain.exceptions import DadoInvalidoError
 
 
 @dataclass(frozen=True, slots=True)  # frozen impede alteração; slots evita atributos extras.
@@ -15,8 +15,8 @@ class Email:
     def __post_init__(self) -> None:  # Hook do dataclass executado após o __init__ gerado.
         normalizado = self.valor.strip().lower()  # Remove espaços externos e normaliza caixa.
         padrao = r"^[^\s@]+@[^\s@]+\.[^\s@]+$"  # Regra pragmática, não um parser RFC completo.
-        if not re.fullmatch(padrao, normalizado):  # Impede valor sem formato básico de e-mail.
-            raise ValorInvalidoError("O e-mail informado não possui um formato válido.")
+        if not re.fullmatch(padrao, normalizado):
+            raise DadoInvalidoError("O e-mail informado não possui um formato válido.")
         object.__setattr__(self, "valor", normalizado)  # Única escrita permitida no objeto frozen.
 
     def __str__(self) -> str:  # Método especial define a representação amigável como texto.
