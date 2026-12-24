@@ -1,0 +1,49 @@
+<header class="topbar">
+  <a class="brand" href="/" aria-label="PyFlix início"><span class="brand-mark">P</span> PYFLIX</a>
+  <span class="topbar-note">SEU CATÁLOGO DE ENTRETENIMENTO</span>
+  <span class="avatar" aria-label="Perfil">M</span>
+</header>
+
+<main class="page-shell">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">CENTRAL DE CONTEÚDO</p>
+      <h1>Seu próximo <span>favorito</span><br>começa aqui.</h1>
+      <p class="hero-subtitle">Uma visão simples do catálogo PyFlix.</p>
+    </div>
+    <div class="hero-art" aria-hidden="true"><div class="orb orb-one"></div><div class="orb orb-two"></div><div class="play">▶</div></div>
+  </section>
+
+  <section class="stats" aria-label="Resumo do catálogo">
+    <article class="stat-card"><span class="stat-icon">▣</span><div><span class="stat-label">TÍTULOS</span><strong>{{ home?.total ?? '—' }}</strong></div></article>
+    <article class="stat-card"><span class="stat-icon">▶</span><div><span class="stat-label">FILMES</span><strong>{{ home?.filmes ?? '—' }}</strong></div></article>
+    <article class="stat-card"><span class="stat-icon">▤</span><div><span class="stat-label">SÉRIES</span><strong>{{ home?.series ?? '—' }}</strong></div></article>
+  </section>
+
+  <section class="catalog-section">
+    <div class="section-heading"><div><p class="eyebrow">EXPLORE</p><h2>Catálogo</h2></div><button class="refresh-button" type="button" (click)="loadHome()" [disabled]="loading">Atualizar ↻</button></div>
+
+    @if (message) { <p class="notice" role="alert">{{ message }}</p> }
+    @if (loading) { <p class="empty-state">Carregando catálogo…</p> }
+    @if (!loading && home?.catalogo?.length === 0) { <p class="empty-state">Ainda não há títulos. Cadastre o primeiro filme abaixo.</p> }
+
+    <div class="catalog-grid">
+      @for (item of home?.catalogo ?? []; track item.identificador) {
+        <article class="title-card">
+          <div class="poster" [class.series-poster]="item.tipo === 'SERIE'"><span class="poster-kicker">PYFLIX ORIGINAL</span><span class="poster-initial">{{ item.titulo.charAt(0).toUpperCase() }}</span><span class="poster-type">{{ item.tipo === 'FILME' ? 'FILME' : 'SÉRIE' }}</span></div>
+          <div class="title-info"><div class="title-line"><h3>{{ item.titulo }}</h3><span class="rating">{{ item.classificacao_idade_minima }}+</span></div><p>{{ duration(item) }} min <span class="dot">·</span> {{ item.tipo === 'FILME' ? 'Filme' : (item.episodios?.length ?? 0) + ' episódios' }}</p><button class="delete-button" type="button" (click)="removeItem(item)" [disabled]="busy" aria-label="Remover {{ item.titulo }}">Remover título</button></div>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="add-section">
+    <div><p class="eyebrow">AMPLIE A SELEÇÃO</p><h2>Adicionar filme</h2><p class="form-copy">Os dados são enviados ao BFF, que encaminha o cadastro à API PyFlix.</p></div>
+    <form class="film-form" (ngSubmit)="addFilm()">
+      <label>Título<input name="titulo" [(ngModel)]="filmDraft.titulo" required maxlength="300" placeholder="Ex.: O Viajante"></label>
+      <div class="form-row"><label>Duração (min)<input name="duracao" type="number" [(ngModel)]="filmDraft.duracao_minutos" required min="1"></label><label>Classificação<select name="classificacao" [(ngModel)]="filmDraft.classificacao_idade_minima"><option [ngValue]="0">Livre</option><option [ngValue]="10">10 anos</option><option [ngValue]="12">12 anos</option><option [ngValue]="14">14 anos</option><option [ngValue]="16">16 anos</option><option [ngValue]="18">18 anos</option></select></label><label>Avaliação<input name="avaliacao" type="number" [(ngModel)]="filmDraft.avaliacao" required min="0" max="10" step="0.01"></label></div>
+      <button class="primary-button" type="submit" [disabled]="busy">{{ busy ? 'Enviando…' : 'Cadastrar filme' }} <span>→</span></button>
+    </form>
+  </section>
+  <footer>PYFLIX <span>•</span> Projeto de aprendizado</footer>
+</main>
