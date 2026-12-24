@@ -1,73 +1,92 @@
-"""Testes de integração do mapeamento ORM de mídias."""
+"""Testes de integração dos modelos ORM do catálogo."""
 
-from decimal import Decimal  # Usado para testar que a nota preserva precisão decimal.
-from uuid import uuid4  # Gera identificadores únicos para os registros do teste.
+from decimal import Decimal
+from uuid import uuid4
 
-from sqlalchemy.orm import Session  # Abre uma unidade de trabalho contra o banco de teste.
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-from pyflix.infrastructure.database.base import Base  # Metadados usados para criar as tabelas.
-from pyflix.infrastructure.database.models import MidiaModel  # Modelo persistente que será testado.
-from pyflix.infrastructure.database.session import create_database_engine  # Fábrica já validada de engines.
+from pyflix.infrastructure.database.base import Base
+from pyflix.infrastructure.database.models import EpisodioModel, FilmeModel, SerieModel
+from pyflix.infrastructure.database.session import create_database_engine
 
 
-def test_persiste_filme_serie_e_episodios() -> None:
-    """Confirma persistência, relacionamento e ordenação dos episódios de uma série."""
-    engine = create_database_engine("sqlite:///:memory:")  # Banco isolado, descartado ao final do teste.
-    Base.metadata.create_all(engine)  # Cria as tabelas registradas nos metadados.
-
-    identificador_serie = uuid4()  # Mantém o UUID para buscar a série após recarregar os dados.
-    identificador_filme = uuid4()  # Mantém o UUID para buscar o filme após recarregar os dados.
-
-    serie = MidiaModel(  # Cria a linha que representa a série.
-        id=identificador_serie,
-        titulo="Série de teste",
-        tipo="serie",
-        classificacao=12,
-    )
-    episodio_dois = MidiaModel(  # Adiciona primeiro o episódio dois para testar a ordenação.
-        id=uuid4(),
-        titulo="Segundo episódio",
-        tipo="episodio",
-        classificacao=10,
-        duracao_minutos=42,
-        temporada=1,
-        numero_episodio=2,
-        serie=serie,
-    )
-    episodio_um = MidiaModel(  # Adiciona depois o episódio um, que deve ser listado primeiro.
-        id=uuid4(),
-        titulo="Primeiro episódio",
-        tipo="episodio",
-        classificacao=10,
-        duracao_minutos=40,
-        temporada=1,
-        numero_episodio=1,
-        serie=serie,
-    )
-    filme = MidiaModel(  # Cria um filme com duração e avaliação decimal.
+def test_persiste_filme_serie_e_episodios_em_tabelas_separadas() -> None:
+    """Confirma tabelas distintas, relação da série e ordenação dos episódios."""
+    engine = create_database_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    identificador_serie = uuid4()
+    identificador_filme = uuid4()
+    serie = SerieModel(id=identificador_serie, titulo="Série de teste", classificacao=12)
+    serie.episodios = [
+        EpisodioModel(
+            id=uuid4(),
+            titulo="Segundo episódio",
+            temporada=1,
+            numero=2,
+            duracao_minutos=42,
+            classificacao=10,
+        ),
+        EpisodioModel(
+            id=uuid4(),
+            titulo="Primeiro episódio",
+            temporada=1,
+            numero=1,
+            duracao_minutos=40,
+            classificacao=10,
+        ),
+    ]
+    filme = FilmeModel(
         id=identificador_filme,
         titulo="Filme de teste",
-        tipo="filme",
         classificacao=10,
         duracao_minutos=120,
         avaliacao=Decimal("8.75"),
     )
 
-    try:  # Garante que o engine seja liberado mesmo se alguma asserção falhar.
-        with Session(engine) as session:  # O contexto fecha a sessão ao terminar.
-            session.add_all([serie, episodio_dois, episodio_um, filme])  # Agenda todos os registros.
-            session.commit()  # Persiste os registros e seus relacionamentos.
+    try:
+        with Session(engine) as session:
+            session.add_all([serie, filme])
+            session.commit()
+            session.expire_all()
+            serie_recuperada = session.get(SerieModel, identificador_serie)
+            filme_recuperado = session.get(FilmeModel, identificador_filme)
 
-            session.expire_all()  # Força a próxima leitura a buscar os dados persistidos.
-            serie_recuperada = session.get(MidiaModel, identificador_serie)  # Recarrega a série.
-            filme_recuperado = session.get(MidiaModel, identificador_filme)  # Recarrega o filme.
-
-            assert serie_recuperada is not None  # Confirma que a série foi persistida.
-            assert [  # Confirma que episódios são carregados em ordem de temporada e número.
-                episodio.numero_episodio for episodio in serie_recuperada.episodios
-            ] == [1, 2]
-
-            assert filme_recuperado is not None  # Confirma que o filme foi persistido.
-            assert filme_recuperado.avaliacao == Decimal("8.75")  # Confere a nota sem perda de precisão.
+            assert set(Base.metadata.tables) == {"filmes", "series", "episodios"}
+            assert serie_recuperada is not None
+            assert [episodio.numero for episodio in serie_recuperada.episodios] == [1, 2]
+            assert filme_recuperado is not None
+            assert filme_recuperado.avaliacao == Decimal("8.75")
     finally:
-        engine.dispose()  # Fecha as conexões e libera os recursos do banco em memória.
+        engine.dispose()
+
+
+def test_excluir_serie_remove_episodios_pela_chave_estrangeira() -> None:
+    """Confirma que ON DELETE CASCADE do SQLite remove episódios órfãos."""
+    engine = create_database_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    identificador = uuid4()
+    serie = SerieModel(id=identificador, titulo="Série de teste", classificacao=12)
+    serie.episodios = [
+        EpisodioModel(
+            id=uuid4(),
+            titulo="Episódio",
+            temporada=1,
+            numero=1,
+            duracao_minutos=40,
+            classificacao=10,
+        )
+    ]
+
+    try:
+        with Session(engine) as session:
+            session.add(serie)
+            session.commit()
+            session.execute(
+                text("DELETE FROM series WHERE id = :identificador"),
+                {"identificador": identificador.hex},
+            )
+            session.commit()
+            assert session.query(EpisodioModel).count() == 0
+    finally:
+        engine.dispose()

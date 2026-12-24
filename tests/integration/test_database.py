@@ -1,30 +1,38 @@
-"""Testes de integração da configuração básica do banco de dados."""
+"""Testes de integração da configuração do banco de dados."""
 
-from sqlalchemy.orm import Session  # Permite verificar o tipo da sessão criada.
+from sqlalchemy.orm import Session
 
-from pyflix.infrastructure.database.session import (  # Importa as fábricas que estamos testando.
-    create_database_engine,
-    create_session_factory,
-)
+from pyflix.infrastructure.database.session import create_database_engine, create_session_factory
 
 
 def test_create_database_engine_configura_sqlite() -> None:
     """Confirma que o engine aceita uma URL SQLite em memória."""
-    engine = create_database_engine("sqlite:///:memory:")  # Usa banco temporário para o teste.
+    engine = create_database_engine("sqlite:///:memory:")
 
-    try:  # Garante que o engine será descartado mesmo se a asserção falhar.
-        assert engine.dialect.name == "sqlite"  # Verifica que a URL selecionou o dialeto esperado.
+    try:
+        assert engine.dialect.name == "sqlite"
     finally:
-        engine.dispose()  # Libera as conexões e recursos associados ao engine.
+        engine.dispose()
 
 
 def test_create_session_factory_cria_uma_sessao() -> None:
-    """Confirma que a fábrica produz uma sessão vinculada ao engine."""
-    engine = create_database_engine("sqlite:///:memory:")  # Cria um banco isolado para o teste.
-    session_factory = create_session_factory(engine)  # Injeta o engine na fábrica de sessões.
+    """Confirma que a fábrica produz uma sessão SQLAlchemy."""
+    engine = create_database_engine("sqlite:///:memory:")
+    session_factory = create_session_factory(engine)
 
-    try:  # A sessão e o engine devem ser fechados mesmo se o teste falhar.
-        with session_factory() as session:  # O context manager fecha a sessão ao sair do bloco.
-            assert isinstance(session, Session)  # Confirma que foi criada uma sessão SQLAlchemy.
+    try:
+        with session_factory() as session:
+            assert isinstance(session, Session)
     finally:
-        engine.dispose()  # Libera os recursos do banco em memória.
+        engine.dispose()
+
+
+def test_create_database_engine_habilita_chaves_estrangeiras_no_sqlite() -> None:
+    """Confirma que cada conexão SQLite aplica PRAGMA foreign_keys=ON."""
+    engine = create_database_engine("sqlite:///:memory:")
+
+    try:
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
+    finally:
+        engine.dispose()
