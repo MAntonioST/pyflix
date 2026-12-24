@@ -48,3 +48,8 @@ Thumbs.db
 # Packaging and dependency manager artifacts.
 .uv/
 poetry.lock
+
+# Angular dependencies and generated output.
+node_modules/
+.angular/
+frontend/dist/
