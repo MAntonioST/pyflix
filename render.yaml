@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: pyflix-api
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    startCommand: alembic upgrade head && uvicorn pyflix.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: DATABASE_URL
+        sync: false
+      - key: SQL_ECHO
+        value: "false"
+
+  - type: web
+    name: pyflix-bff
+    runtime: python
+    plan: free
+    rootDir: bff
+    buildCommand: pip install .
+    startCommand: uvicorn pyflix_bff.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: PYFLIX_API_URL
+        sync: false
